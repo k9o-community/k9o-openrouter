@@ -1,0 +1,175 @@
+openapi: "3.1.0"
+info:
+  title: OpenRouter Connector Runtime API
+  description: |
+    Runtime API for the OpenRouter connector. Extensions that declare `byo_llm_library_enabled` have their
+    inference calls routed here and on to OpenRouter's chat completions API with the operator's own key.
+    The extension holds no credential: the platform attaches it through `k9o.credentials.send` under the
+    `openrouter-api` role and sends only to the destination the install binds. A refusal by the platform
+    (grant, binding, rate limit) reaches the caller with the platform's own `K9O_*` code.
+
+    A prompt sent through this route passes through OpenRouter and then through the provider that serves
+    the model. Prompts and answers are in transit only: the connector does not inspect, log or store them.
+    No model is built in: until an admin sets the allowed models (and, for calls that name no model, a
+    default model), every call is refused with `OPENROUTER_CONNECTOR_NOT_CONFIGURED`. A wallet with no
+    platform inference credit never blocks this path.
+  version: "0.1.0"
+  contact:
+    name: Kilimanjaro
+
+servers:
+  - url: "/@{projectSlug}/extensions/openrouter/api"
+    variables:
+      projectSlug: { default: my-project }
+
+security:
+  - operatorJwt: []
+
+paths:
+  /infer:
+    post:
+      operationId: infer
+      summary: Route one inference call to OpenRouter chat completions
+      description: Needs the PROJECT_EDITOR role, because it spends the operator's OpenRouter key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InferRequest" }
+      responses:
+        "200":
+          description: Normalised completion
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InferResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+  /usage:
+    get:
+      operationId: usage
+      summary: Report the stored usage
+      description: |
+        Needs the PROJECT_ADMIN role. Read-only. Sums the usage rows the connector stored (one per routed
+        request: model, input and output token counts, time). Nothing is estimated: a request whose usage
+        write failed left no row and is not counted, and `complete` is false when the read stopped before
+        the last row.
+      parameters:
+        - { name: since, in: query, required: false, description: "Count rows recorded at or after this ISO 8601 time (with an offset).", schema: { type: string } }
+        - { name: until, in: query, required: false, description: "Count rows recorded before this ISO 8601 time (with an offset).", schema: { type: string } }
+      responses:
+        "200":
+          description: Stored usage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    operatorJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          description: A connector code, or the platform's own `K9O_*` code when the platform refused the call.
+          anyOf:
+            - type: string
+              enum:
+                - OPENROUTER_CONNECTOR_NOT_CONFIGURED
+                - OPENROUTER_CONNECTOR_MODEL_NOT_ALLOWED
+                - OPENROUTER_CONNECTOR_NO_COMPLIANT_PROVIDER
+                - OPENROUTER_CONNECTOR_QUOTA_EXCEEDED
+                - OPENROUTER_CONNECTOR_API_KEY_INVALID
+                - OPENROUTER_CONNECTOR_INVALID_ALLOWLIST
+                - OPENROUTER_CONNECTOR_SETTINGS_UNAVAILABLE
+                - OPENROUTER_CONNECTOR_UPSTREAM_TIMEOUT
+                - OPENROUTER_CONNECTOR_INVALID_REQUEST
+                - OPENROUTER_CONNECTOR_UPSTREAM_ERROR
+                - OPENROUTER_CONNECTOR_CREDENTIAL_BROKER_UNAVAILABLE
+            - type: string
+              pattern: "^K9O_"
+        message: { type: string }
+        context: { type: object, additionalProperties: true }
+    Message:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [system, user, assistant] }
+        content: { type: string }
+    InferRequest:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/Message" }
+        model: { type: string, description: "A vendor/model id that must be in the operator's models_allowlist; defaults to the operator's default_model. OpenRouter's automatic routers are refused. The allowlist, the default model and the routing settings are install settings, never request fields." }
+        system: { type: string }
+        max_tokens: { type: integer, minimum: 1, maximum: 32768, description: "An integer from 1 to 32768; any other value is refused with 400 OPENROUTER_CONNECTOR_INVALID_REQUEST. Defaults to 1024 when left out." }
+    UsageCounts:
+      type: object
+      required: [requests, input_tokens, output_tokens, cost]
+      properties:
+        requests: { type: integer }
+        input_tokens: { type: integer }
+        output_tokens: { type: integer }
+        cost: { type: number, description: "The cost OpenRouter reported, in credits, summed over the stored rows. A row with no reported cost counts as 0." }
+    UsageResponse:
+      type: object
+      required: [window, totals, by_model, complete]
+      properties:
+        window:
+          type: object
+          properties:
+            since: { type: [string, "null"] }
+            until: { type: [string, "null"] }
+        totals: { $ref: "#/components/schemas/UsageCounts" }
+        by_model:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/UsageCounts" }
+              - type: object
+                required: [model]
+                properties:
+                  model: { type: string }
+        complete: { type: boolean, description: "False when the read stopped at its page cap before the last stored row." }
+    InferResponse:
+      type: object
+      required: [content, model_provenance, usage]
+      properties:
+        content: { type: [string, "null"] }
+        stop_reason: { type: [string, "null"] }
+        model_provenance:
+          type: object
+          properties:
+            model: { type: string, description: "The model id OpenRouter reports as having served the request." }
+            requested_model: { type: string }
+            provider: { type: [string, "null"], description: "OpenRouter's name for the provider that served the request, when the response gives one." }
+            via: { type: string, enum: [openrouter] }
+        usage:
+          type: object
+          properties:
+            input_tokens: { type: integer }
+            output_tokens: { type: integer }
+            cost: { type: number, description: "The cost OpenRouter reported for the request, in credits, when it reports one." }
