@@ -81,7 +81,7 @@ export const manifest: OpenRouterConnectorManifest = {
   manifest_version: MANIFEST_VERSION_V2_LAUNCH,
   slug: "openrouter",
   name: "OpenRouter Connector",
-  version: "0.1.0",
+  version: "0.1.1",
 
   publisher: {
     name: "Kilimanjaro",
@@ -217,7 +217,7 @@ export const manifest: OpenRouterConnectorManifest = {
   },
 
   listing: {
-    documentation_url: "https://github.com/k9o-community/k9o-openrouter/docs/",
+    documentation_url: "https://github.com/k9o-community/k9o-openrouter/tree/main/docs",
     tagline: "Route extension AI calls to OpenRouter with your key.",
     description: `Lets extensions that opt into \`byo_llm_library_enabled\` send their AI calls to OpenRouter instead of the platform's models. The calls use your own OpenRouter API key. The key is entered once, never shown again, held by the platform's credential custody, and attached to each request, so the extension never sees it.
 

@@ -13,7 +13,7 @@ info:
     No model is built in: until an admin sets the allowed models (and, for calls that name no model, a
     default model), every call is refused with `OPENROUTER_CONNECTOR_NOT_CONFIGURED`. A wallet with no
     platform inference credit never blocks this path.
-  version: "0.1.0"
+  version: "0.1.1"
   contact:
     name: Kilimanjaro
 

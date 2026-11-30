@@ -6,6 +6,22 @@ The OpenRouter Connector sends a chat request to OpenRouter's chat completions A
 
 For evaluators and integrators. The [usage guide](usage-guide.md) walks through the tasks and the [API reference](api-reference.md) lists the routes, the hook, the table, the settings and every error.
 
+## Example
+
+After the key is entered and the allowed models are set (see [section 4](#4-install-and-configure)), ask a model a question. The placeholders are explained in [section 2](#2-placeholders).
+
+```sh
+curl -sS -X POST "<gateway-url>/@<project-slug>/extensions/openrouter/api/infer" \
+  -H "Authorization: Bearer $K9O_OPERATOR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "<model-id>",
+    "messages": [{ "role": "user", "content": "What is the capital of France?" }]
+  }'
+```
+
+The answer has `content`, `stop_reason`, `model_provenance` and `usage`. The [usage guide](usage-guide.md) walks through every task, the [snippets](snippets/illustrative/) hold more runnable examples in shell and TypeScript, and the [API reference](api-reference.md) lists the routes, the hook, the table, the settings and every error.
+
 ## Contents
 
 1. [What it does and does not do](#1-what-it-does-and-does-not-do)

@@ -97,7 +97,7 @@ describe("manifest, spec and handlers agree", () => {
     for (const f of ["README.md", "api-reference.md"]) expect(readFileSync(join(import.meta.dir, "..", "docs", f), "utf8")).toContain(String(MAX_TOKENS_LIMIT));
   });
 
-  test("no product is named for the credential custody layer anywhere in manifest, docs, spec or src", () => {
+  test("no vendor is named for the credential custody layer anywhere in manifest, docs, spec or src", () => {
     const root = join(import.meta.dir, "..");
     const text = [JSON.stringify(manifest), specText, ...["README.md", "api-reference.md", "usage-guide.md"].map((f) => readFileSync(join(root, "docs", f), "utf8")), readFileSync(join(root, "manifest.ts"), "utf8"), readFileSync(join(root, "src", "errors.ts"), "utf8")].join("\n");
     expect(text).not.toMatch(/\bvault\b|\bkms\b|key vault|\bAKV\b|hashicorp|\bHSM\b/i);

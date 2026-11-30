@@ -1,6 +1,6 @@
 {
   "name": "@k9o-ext/openrouter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OpenRouter connector: routes extension inference calls to OpenRouter chat completions with the operator's own key (every tier; credential held and attached by the platform)",
   "type": "module",
   "main": "src/main.ts",
